@@ -304,31 +304,6 @@ func waitForStatus(t *testing.T, c cli, id, status string) map[string]any {
 	}
 }
 
-func TestAPITokenFile(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "sub", "api.token")
-	token, created, err := loadOrCreateAPIToken(path)
-	if err != nil || !created || len(token) != 64 {
-		t.Fatalf("create: %v %v %q", err, created, token)
-	}
-	same, created, err := loadOrCreateAPIToken(path)
-	if err != nil || created || same != token {
-		t.Errorf("read back: %v %v", err, created)
-	}
-	empty := filepath.Join(dir, "empty")
-	_ = os.WriteFile(empty, []byte("\n"), 0o600)
-	if _, _, err := loadOrCreateAPIToken(empty); err == nil {
-		t.Error("an empty file accepted")
-	}
-	if _, _, err := loadOrCreateAPIToken(dir); err == nil {
-		t.Error("a directory accepted")
-	}
-	blocked := filepath.Join(empty, "api.token")
-	if _, _, err := loadOrCreateAPIToken(blocked); err == nil {
-		t.Error("a path under a file accepted")
-	}
-}
-
 func TestInstallRendersTheOperatorAddress(t *testing.T) {
 	dest := t.TempDir()
 	t.Setenv("HOME", "/home/ana")

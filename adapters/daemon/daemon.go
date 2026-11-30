@@ -162,9 +162,12 @@ func Run(ctx context.Context, deps application.Dependencies, options Options) er
 	served := make(chan error, 6)
 	server := unixapi.NewServer(local)
 	var grpcOptions []grpcapi.Option
+	if options.Middleware != nil {
+		server.WithMiddleware(options.Middleware)
+	}
 	if metricsListener != nil {
 		registry.MustRegister(metrics.NewOverviewCollector(local))
-		server.WithMiddleware(metrics.NewHTTPInstrument(registry).Wrap)
+		server.WithMiddleware(outside(metrics.NewHTTPInstrument(registry).Wrap, options.Middleware))
 		grpcInstrument := metrics.NewGRPCInstrument(registry)
 		grpcOptions = append(grpcOptions, grpcapi.WithInterceptors(grpcInstrument.Unary, grpcInstrument.Stream))
 		listening += " and http://" + metricsListener.Addr().String() + "/metrics"
