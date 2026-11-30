@@ -1,4 +1,4 @@
-package main
+package plane
 
 import (
 	"crypto/rand"
@@ -12,9 +12,9 @@ import (
 	"github.com/underpass-ai/axlr-bots/internal/atomicfile"
 )
 
-// apiTokenFileName is the operator bearer token under the state
+// APITokenFileName is the operator bearer token under the state
 // directory, written once with mode 0600.
-const apiTokenFileName = "api.token"
+const APITokenFileName = "api.token"
 
 // loadOrCreateAPIToken reads the bearer token of the operator address,
 // or generates one (256 bits, hex) when the file does not exist. The

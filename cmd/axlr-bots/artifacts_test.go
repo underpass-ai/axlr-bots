@@ -98,18 +98,3 @@ func TestExecutionArtifactPrintsWhatTheControlPlaneKeeps(t *testing.T) {
 		t.Errorf("unwritable out: %d", code)
 	}
 }
-
-func TestOperatorURL(t *testing.T) {
-	host, _ := os.Hostname()
-	for _, c := range []struct{ explicit, listen, want string }{
-		{"https://cp.example.com:7879/", "127.0.0.1:7879", "https://cp.example.com:7879"},
-		{"", "127.0.0.1:7879", "https://127.0.0.1:7879"},
-		{"", "0.0.0.0:7879", "https://" + host + ":7879"},
-		{"", "", ""},
-		{"", "nonsense", ""},
-	} {
-		if got := operatorURL(c.explicit, c.listen); got != c.want {
-			t.Errorf("operatorURL(%q, %q) = %q, want %q", c.explicit, c.listen, got, c.want)
-		}
-	}
-}

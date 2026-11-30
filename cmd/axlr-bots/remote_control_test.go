@@ -13,6 +13,7 @@ import (
 
 	"github.com/underpass-ai/axlr-bots/adapters/grpcclient"
 	"github.com/underpass-ai/axlr-bots/adapters/unixapi"
+	"github.com/underpass-ai/axlr-bots/compose/plane"
 )
 
 // remoteCLI runs commands with --control: the operator address, its
@@ -92,7 +93,7 @@ func TestCommandsReachARemoteControlPlane(t *testing.T) {
 	elsewhere := t.TempDir()
 	caFile := filepath.Join(elsewhere, "ca.crt")
 	_ = os.WriteFile(caFile, []byte(ca.Certificate), 0o644)
-	token, err := os.ReadFile(filepath.Join(state, apiTokenFileName))
+	token, err := os.ReadFile(filepath.Join(state, plane.APITokenFileName))
 	if err != nil {
 		t.Fatal(err)
 	}

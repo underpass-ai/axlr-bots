@@ -99,7 +99,4 @@ func TestServeRefusesTopicsItCannotCarry(t *testing.T) {
 			t.Errorf("%v: %d %s", tc.args, code, errText)
 		}
 	}
-	if topicsDefault("") != "off" || topicsDefault("nats") != "nats" {
-		t.Error("the topics' default")
-	}
 }

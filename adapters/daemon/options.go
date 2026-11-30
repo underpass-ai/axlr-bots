@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/underpass-ai/axlr-bots/adapters/tracing"
+	"github.com/underpass-ai/axlr-bots/adapters/unixapi"
 	"github.com/underpass-ai/axlr-bots/application"
 )
 
@@ -68,6 +69,10 @@ type Options struct {
 	// MetricsListener is an already bound listener for the metrics
 	// address, in place of MetricsListenAddr.
 	MetricsListener net.Listener
+	// Middleware, when set, goes around each listener's handler
+	// ("socket", "nodes" or "operator"), inside the metrics when they are
+	// on; nil serves the handlers as they are.
+	Middleware unixapi.Middleware
 	// OTLPEndpoint, when set, exports one OpenTelemetry trace per ended
 	// task to this OTLP/HTTP endpoint (http://tempo:4318); empty creates
 	// no exporter and records nothing (docs/architecture/tracing.md).

@@ -212,24 +212,7 @@ func clientCertificate(t *testing.T, dir string) *x509.Certificate {
 	return leaf
 }
 
-func TestServerNamesAndLabels(t *testing.T) {
-	names := serverNames("127.0.0.1:7878", "cp.example, 10.0.0.9")
-	joined := strings.Join(names, " ")
-	for _, want := range []string{"127.0.0.1", "localhost", "::1", "cp.example", "10.0.0.9"} {
-		if !strings.Contains(joined, want) {
-			t.Errorf("names %v lack %s", names, want)
-		}
-	}
-	if strings.Count(joined, "127.0.0.1") != 1 {
-		t.Errorf("names repeat: %v", names)
-	}
-	all := serverNames("0.0.0.0:7878", "")
-	if !strings.Contains(strings.Join(all, " "), "127.0.0.1") || strings.Contains(strings.Join(all, " "), "0.0.0.0") {
-		t.Errorf("all interfaces: %v", all)
-	}
-	if bare := serverNames("cp.example", ""); bare[0] != "cp.example" {
-		t.Errorf("bare host: %v", bare)
-	}
+func TestLabels(t *testing.T) {
 	labels, err := parseLabels(" zone=eu , host = web-1 ,")
 	if err != nil || labels["zone"] != "eu" || labels["host"] != "web-1" {
 		t.Errorf("labels = %v %v", labels, err)
