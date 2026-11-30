@@ -174,7 +174,7 @@ bus:
 
 | Piece | What to know |
 |---|---|
-| Jev's key | the node logs `node: jev runtime on (jev-1.13.0)` and registers the `jev` runtime; without it a Jev bot is never assigned to the pod |
+| Jev's key | the node logs `node: jev runtime on (jev-1.14.0)` and registers the `jev` runtime; without it a Jev bot is never assigned to the pod |
 | The program's MCP server | named in an `mcp.json` the node reads: `AXLR_NODE_MCP_CONFIG`, else `~/.config/axlr/mcp.json`, which the read-only image does not hold. Put it in a ConfigMap and name it in `sidecar.mcp.existingConfigMap` (its key in `sidecar.mcp.key`, `mcp.json` by default): the chart mounts it read-only at `/etc/axlr-node/mcp/mcp.json` and sets `AXLR_NODE_MCP_CONFIG` to it. The server's entry is an `http(s)` URL, such as the service's beside it in the pod |
 | Jev's API | HTTPS to TypeSafe; `networkPolicy.modelProvider` (the public ranges on 443) already lets it out |
 | The broker | the node shows it its own certificate from enrollment, so the broker must list the user `CN=<idPrefix><pod name>,O=axlr-bots nodes` for each replica; the egress rule opens `bus.nats.cidr` on `bus.nats.port` |

@@ -27,7 +27,7 @@ import (
 const Endpoint = "https://api.typesafe.ai/v1/systemone"
 
 // DefaultModel is the Jev version AXLR pins; never a -latest alias.
-const DefaultModel = "jev-1.13.0"
+const DefaultModel = "jev-1.14.0"
 
 // InputPricePerToken is TypeSafe's price of an input token for Jev
 // (0.042 USD per million, docs.typesafe.ai/models, 30 Oct 2026); output
@@ -128,7 +128,7 @@ func NewClient(config ClientConfig) (*Client, error) {
 		model = DefaultModel
 	}
 	if !pinnedModel.MatchString(model) || strings.HasSuffix(model, "-latest") {
-		return nil, errors.New("the Jev model must be a pinned version such as jev-1.13.0")
+		return nil, errors.New("the Jev model must be a pinned version such as jev-1.14.0")
 	}
 	timeout := config.Timeout
 	if timeout == 0 {
