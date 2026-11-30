@@ -5,9 +5,6 @@ import (
 	"slices"
 )
 
-// DefaultJevModel is the Jev version a program that names none asks.
-const DefaultJevModel = "jev-1.14.0"
-
 // maxJevPass bounds the event fields a program passes on.
 const maxJevPass = 8
 
@@ -95,12 +92,12 @@ func NewJevProgram(s JevProgramSnapshot) (JevProgram, error) {
 			p.tellOf = append(p.tellOf, field)
 		}
 	}
+	// No model is the node's: its Jev provider names the version, as one
+	// provider's ids are not the other's (jev-1.14 at OpenRouter,
+	// jev-1.14.0 at TypeSafe). A model named is sent as written.
 	p.model = s.Model
-	if p.model == "" {
-		p.model = DefaultJevModel
-	}
-	if !jevModel.MatchString(p.model) || len(p.model) > 7 && p.model[len(p.model)-7:] == "-latest" {
-		return JevProgram{}, invalid("jev model", "must be a pinned version such as jev-1.14.0")
+	if p.model != "" && (!jevModel.MatchString(p.model) || len(p.model) > 7 && p.model[len(p.model)-7:] == "-latest") {
+		return JevProgram{}, invalid("jev model", "must be a pinned version of the node's Jev provider, such as jev-1.14 (OpenRouter) or jev-1.14.0 (TypeSafe), never a -latest alias; absent, the node's default")
 	}
 	return p, nil
 }
@@ -136,7 +133,8 @@ func (p JevProgram) Tell() (EventName, []string, bool) {
 	return p.tell, append([]string(nil), p.tellOf...), p.tell != ""
 }
 
-// Model is the pinned Jev version the program asks.
+// Model is the pinned Jev version the program asks, or "" when the
+// node's default is asked.
 func (p JevProgram) Model() string { return p.model }
 
 // Tools are the tools the program calls.

@@ -1,7 +1,8 @@
 // Package jev is the node's second runtime beside AXLR: a bot whose every
-// decision is one question to Jev, TypeSafe's judgement model, and whose
-// steps are fixed. No language model plans the run: the program in the
-// bot's definition says which tool starts it, which tool acts on Jev's
+// decision is one question to Jev, TypeSafe's judgement model reached
+// through OpenRouter or TypeSafe itself, and whose steps are fixed. No
+// language model plans the run: the program in the bot's definition says
+// which tool starts it, which tool acts on Jev's
 // choice and which one waits for the next question; the world being acted
 // on (an MCP server) asks the questions. The control plane's contract is
 // AXLR's: one execution in, one report out, the budgets and the policy
@@ -23,18 +24,12 @@ import (
 	"time"
 )
 
-// Endpoint is TypeSafe's judgement API.
-const Endpoint = "https://api.typesafe.ai/v1/systemone"
-
-// DefaultModel is the Jev version AXLR pins; never a -latest alias.
-const DefaultModel = "jev-1.14.0"
-
 // InputPricePerToken is TypeSafe's price of an input token for Jev
 // (0.042 USD per million, docs.typesafe.ai/models, 30 Oct 2026); output
-// is free.
+// is free. A call through OpenRouter is counted at the same price.
 const InputPricePerToken = 0.042 / 1e6
 
-// Limits keep one question inside one TypeSafe request, as AXLR's
+// Limits keep one question inside one Jev request, as AXLR's
 // axlr_judge does.
 const (
 	MaxStateBytes    = 24 << 10
@@ -99,9 +94,13 @@ type Judge interface {
 	Choose(ctx context.Context, question Question) (Verdict, error)
 }
 
-// ClientConfig sets up the TypeSafe client. Endpoint and HTTPClient are
-// for tests; empty means TypeSafe's API and a client without redirects.
+// ClientConfig sets up the Jev client. Provider is required: there is no
+// silent default, so a key is never sent to another provider than its
+// own. An empty Model is the provider's default. Endpoint and HTTPClient
+// are for tests; empty means the provider's API and a client without
+// redirects.
 type ClientConfig struct {
+	Provider   Provider
 	APIKey     string
 	Model      string
 	Timeout    time.Duration
@@ -109,26 +108,31 @@ type ClientConfig struct {
 	HTTPClient *http.Client
 }
 
-// Client is TypeSafe's API, as AXLR's adapter calls it: a pinned model, a
-// bounded body, no redirects, at most two retries on 429. The key goes in
-// the Authorization header and nowhere else.
+// Client is Jev's API at one provider, as AXLR's adapter calls it: a
+// pinned model, a bounded body, no redirects, at most two retries on 429.
+// The key goes in the Authorization header and nowhere else.
 type Client struct {
+	provider             Provider
 	key, model, endpoint string
 	http                 http.Client
 }
 
-// NewClient checks the key and the model.
+// NewClient checks the provider, the key and the model.
 func NewClient(config ClientConfig) (*Client, error) {
+	provider := config.Provider
+	if !provider.Valid() {
+		return nil, fmt.Errorf("the Jev provider must be %s or %s", ProviderOpenRouter, ProviderTypeSafe)
+	}
 	key := strings.TrimSpace(config.APIKey)
 	if key == "" || strings.ContainsAny(key, "\r\n") {
-		return nil, errors.New("TYPESAFE_API_KEY is required for Jev")
+		return nil, fmt.Errorf("%s is required for Jev through %s", provider.KeyEnv(), provider.Name())
 	}
 	model := config.Model
 	if model == "" {
-		model = DefaultModel
+		model = provider.DefaultModel()
 	}
-	if !pinnedModel.MatchString(model) || strings.HasSuffix(model, "-latest") {
-		return nil, errors.New("the Jev model must be a pinned version such as jev-1.14.0")
+	if err := checkPinned(provider, model); err != nil {
+		return nil, err
 	}
 	timeout := config.Timeout
 	if timeout == 0 {
@@ -136,7 +140,7 @@ func NewClient(config ClientConfig) (*Client, error) {
 	}
 	endpoint := config.Endpoint
 	if endpoint == "" {
-		endpoint = Endpoint
+		endpoint = provider.Endpoint()
 	}
 	client := http.Client{}
 	if config.HTTPClient != nil {
@@ -144,11 +148,38 @@ func NewClient(config ClientConfig) (*Client, error) {
 	}
 	client.Timeout = timeout
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &Client{key: key, model: model, endpoint: endpoint, http: client}, nil
+	return &Client{provider: provider, key: key, model: model, endpoint: endpoint, http: client}, nil
+}
+
+// checkPinned refuses a model that is not a pinned version: a -latest
+// alias would let the provider change the model under the bot.
+func checkPinned(provider Provider, model string) error {
+	if !pinnedModel.MatchString(model) || strings.HasSuffix(model, "-latest") {
+		return fmt.Errorf("the Jev model must be a pinned version such as %s", provider.DefaultModel())
+	}
+	return nil
 }
 
 // Model is the pinned Jev version the client asks.
 func (c *Client) Model() string { return c.model }
+
+// Provider is the provider the client asks.
+func (c *Client) Provider() Provider { return c.provider }
+
+// WithModel is the same client asking another pinned version, sent as
+// written: a bot that names its model is asked with it. An empty model
+// keeps the client's.
+func (c *Client) WithModel(model string) (Judge, error) {
+	if model == "" || model == c.model {
+		return c, nil
+	}
+	if err := checkPinned(c.provider, model); err != nil {
+		return nil, err
+	}
+	pinned := *c
+	pinned.model = model
+	return &pinned, nil
+}
 
 // Choose asks Jev to choose one of the question's options.
 func (c *Client) Choose(ctx context.Context, question Question) (Verdict, error) {
@@ -188,7 +219,7 @@ func (c *Client) post(ctx context.Context, body []byte) ([]byte, error) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			return nil, errors.New("TypeSafe did not answer")
+			return nil, fmt.Errorf("%s did not answer", c.provider.Name())
 		}
 		data, readErr := io.ReadAll(io.LimitReader(response.Body, maxBodyBytes+1))
 		_ = response.Body.Close()
@@ -205,13 +236,13 @@ func (c *Client) post(ctx context.Context, body []byte) ([]byte, error) {
 			}
 			continue
 		case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden:
-			return nil, fmt.Errorf("TypeSafe refused the API key (HTTP %d)", response.StatusCode)
+			return nil, fmt.Errorf("%s refused the API key (HTTP %d)", c.provider.Name(), response.StatusCode)
 		case response.StatusCode < 200 || response.StatusCode >= 300:
-			return nil, fmt.Errorf("TypeSafe answered HTTP %d", response.StatusCode)
+			return nil, fmt.Errorf("%s answered HTTP %d", c.provider.Name(), response.StatusCode)
 		case readErr != nil:
-			return nil, errors.New("TypeSafe did not answer")
+			return nil, fmt.Errorf("%s did not answer", c.provider.Name())
 		case len(data) > maxBodyBytes:
-			return nil, errors.New("the answer from TypeSafe is over 256 KiB")
+			return nil, fmt.Errorf("the answer from %s is over 256 KiB", c.provider.Name())
 		}
 		return data, nil
 	}
@@ -225,15 +256,16 @@ func (c *Client) verdict(data []byte, question Question) (Verdict, error) {
 			InputTokens int `json:"input_tokens"`
 		} `json:"usage"`
 	}
+	name := c.provider.Name()
 	if err := json.Unmarshal(data, &wire); err != nil {
-		return Verdict{}, errors.New("the answer from TypeSafe is not JSON")
+		return Verdict{}, fmt.Errorf("the answer from %s is not JSON", name)
 	}
-	if wire.Model != c.model {
-		return Verdict{}, errors.New("TypeSafe answered with another model than the one asked")
+	if !c.provider.Answered(c.model, wire.Model) {
+		return Verdict{}, fmt.Errorf("%s answered with another model than the one asked", name)
 	}
 	raw, ok := wire.Answers[questionKey]
 	if !ok || len(wire.Answers) != 1 {
-		return Verdict{}, errors.New("TypeSafe's answers do not match the question sent")
+		return Verdict{}, fmt.Errorf("%s's answers do not match the question sent", name)
 	}
 	var answer struct {
 		Type          string              `json:"type"`
@@ -242,10 +274,10 @@ func (c *Client) verdict(data []byte, question Question) (Verdict, error) {
 		Confidence    *float64            `json:"confidence"`
 	}
 	if err := json.Unmarshal(raw, &answer); err != nil {
-		return Verdict{}, errors.New("TypeSafe's answer is not a choice")
+		return Verdict{}, fmt.Errorf("%s's answer is not a choice", name)
 	}
 	if answer.Type != "choice" || !probability(answer.Confidence) || len(answer.Probabilities) != len(question.Options) {
-		return Verdict{}, errors.New("TypeSafe's answer is not a choice among the options")
+		return Verdict{}, fmt.Errorf("%s's answer is not a choice among the options", name)
 	}
 	// A null probability is no probability: decoded into a float64 it
 	// would read as 0 and pass for an answer.
@@ -253,14 +285,14 @@ func (c *Client) verdict(data []byte, question Question) (Verdict, error) {
 	for _, option := range question.Options {
 		p, ok := answer.Probabilities[option]
 		if !ok || !probability(p) {
-			return Verdict{}, errors.New("TypeSafe's probabilities do not cover the options offered")
+			return Verdict{}, fmt.Errorf("%s's probabilities do not cover the options offered", name)
 		}
 		if option == answer.Choice {
 			chosen = *p
 		}
 	}
 	if chosen < 0 {
-		return Verdict{}, errors.New("TypeSafe chose an option that was not offered")
+		return Verdict{}, fmt.Errorf("%s chose an option that was not offered", name)
 	}
 	return Verdict{Model: wire.Model, Choice: answer.Choice, Probability: chosen, Confidence: *answer.Confidence, InputTokens: max(wire.Usage.InputTokens, 0)}, nil
 }

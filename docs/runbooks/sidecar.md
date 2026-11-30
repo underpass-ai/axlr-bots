@@ -155,12 +155,14 @@ The workload must be a StatefulSet whose pods carry an `app` label. A NetworkPol
 
 ## Jev bots and a broker in a pod
 
-A sidecar runs [Jev bots](../reference/bot-definition.md#runtime) when Jev's key is in its environment, and reads the control plane's pushes from a broker when `bus.kind` says so ([bus port](../architecture/bus-port.md#deploy-a-broker)). Both are values; the templates stay the same.
+A sidecar runs [Jev bots](../reference/bot-definition.md#runtime) when the key of its [Jev provider](../reference/bot-definition.md#jev-provider) is in its environment, and reads the control plane's pushes from a broker when `bus.kind` says so ([bus port](../architecture/bus-port.md#deploy-a-broker)). Both are values; the templates stay the same. Through OpenRouter, the default provider, the model key the chart mounts (`model.enabled`, `OPENROUTER_API_KEY`) is Jev's key too: nothing more to set. Through TypeSafe:
 
 ```yaml
-model: {enabled: false}            # a node of Jev bots only: no model key is mounted
+model: {enabled: false}            # a node of Jev bots through TypeSafe only: no OpenRouter key is mounted
 sidecar:
   env:
+    - name: AXLR_NODE_JEV_PROVIDER
+      value: typesafe
     - name: TYPESAFE_API_KEY
       valueFrom: {secretKeyRef: {name: axlr-bots-jev, key: TYPESAFE_API_KEY}}
   mcp: {existingConfigMap: bots-mcp} # its key mcp.json names the program's MCP server
@@ -174,9 +176,9 @@ bus:
 
 | Piece | What to know |
 |---|---|
-| Jev's key | the node logs `node: jev runtime on (jev-1.13.0)` and registers the `jev` runtime; without it a Jev bot is never assigned to the pod |
+| Jev's key | the node logs `node: jev runtime on (openrouter jev-1.14)` (or `typesafe jev-1.14.0`) and registers the `jev` runtime; without its provider's key it logs `node: OPENROUTER_API_KEY is not set: …` (or `TYPESAFE_API_KEY`) and a Jev bot is never assigned to the pod |
 | The program's MCP server | named in an `mcp.json` the node reads: `AXLR_NODE_MCP_CONFIG`, else `~/.config/axlr/mcp.json`, which the read-only image does not hold. Put it in a ConfigMap and name it in `sidecar.mcp.existingConfigMap` (its key in `sidecar.mcp.key`, `mcp.json` by default): the chart mounts it read-only at `/etc/axlr-node/mcp/mcp.json` and sets `AXLR_NODE_MCP_CONFIG` to it. The server's entry is an `http(s)` URL, such as the service's beside it in the pod |
-| Jev's API | HTTPS to TypeSafe; `networkPolicy.modelProvider` (the public ranges on 443) already lets it out |
+| Jev's API | HTTPS to OpenRouter or TypeSafe; `networkPolicy.modelProvider` (the public ranges on 443) already lets it out |
 | The broker | the node shows it its own certificate from enrollment, so the broker must list the user `CN=<idPrefix><pod name>,O=axlr-bots nodes` for each replica; the egress rule opens `bus.nats.cidr` on `bus.nats.port` |
 
 ## Values
@@ -189,14 +191,14 @@ bus:
 | `controlPlane.url` | none | the control plane's node address as the pod reaches it, `https://host:port` |
 | `controlPlane.ca.existingConfigMap` | none | a ConfigMap with `ca.crt` to pin the fleet CA instead of the token's |
 | `enrollment.existingSecret` | none | the Secret with one token per node id, read at a first start only |
-| `model.enabled`, `model.apiKey.existingSecret`, `model.apiKey.key` | `true`, none, `OPENROUTER_API_KEY` | the model key the sidecar alone reads; `model.enabled: false` for a node of Jev bots only, which needs no key |
+| `model.enabled`, `model.apiKey.existingSecret`, `model.apiKey.key` | `true`, none, `OPENROUTER_API_KEY` | the model key the sidecar alone reads, which also turns on the `jev` runtime through OpenRouter, the default Jev provider; `model.enabled: false` for a node of Jev bots through TypeSafe only |
 | `bus.kind` | `direct` | `nats` reads the control plane's pushes from a broker ([bus port](../architecture/bus-port.md)); needs `bus.nats.url` (`tls://host:4222`), `bus.nats.cidr` and `bus.nats.port` (4222) for the egress, and the broker's CA in `bus.nats.ca.existingConfigMap` or `bus.nats.ca.existingSecret` (only its `ca.crt` is mounted) |
 | `node.idPrefix`, `node.appLabelKey`, `node.labels`, `node.dedicated` | empty, `app`, none, `true` | the node id `<idPrefix><pod name>`, the pod label read as the `app` label, extra labels, and whether it runs only the bots placed on it |
 | `sidecar.name`, `sidecar.native`, `sidecar.resources` | `axlr-node`, `false`, 50m/128Mi requested, 1 CPU/512Mi limit | the container; `native` adds `restartPolicy: Always` for `initContainers` |
 | `sidecar.workspaces` | none | `[{bot, volume, subPath?}]`: a pod volume mounted read-only as that bot's workspace |
 | `sidecar.state.persistent`, `.size`, `.storageClassName` | `true`, `1Gi`, the cluster's default | the node's state: a PVC per replica, or an emptyDir |
 | `sidecar.workspacesSize`, `sidecar.tmpSize` | `1Gi`, `64Mi` | the scratch workspaces and AXLR's tmpfs |
-| `sidecar.env` | none | more container env entries, such as `TYPESAFE_API_KEY` from a Secret for Jev bots |
+| `sidecar.env` | none | more container env entries, such as `AXLR_NODE_JEV_PROVIDER: typesafe` and `TYPESAFE_API_KEY` from a Secret for Jev bots through TypeSafe |
 | `sidecar.mcp.existingConfigMap`, `sidecar.mcp.key` | none, `mcp.json` | a ConfigMap key holding the `mcp.json` a Jev bot's program finds its MCP server in; mounted read-only at `/etc/axlr-node/mcp/mcp.json`, named by `AXLR_NODE_MCP_CONFIG` |
 | `networkPolicy.enabled`, `.controlPlaneCIDR`, `.controlPlanePods`, `.dns`, `.modelProvider` | `true`, `<ip>/32` of `controlPlane.url`, none, kube-dns, HTTPS to the public ranges; with the control plane in the same cluster ([its chart](control-plane-kubernetes.md)) set `controlPlanePods.namespace`: a load balancer's address is translated to the pod before the policy applies, so the CIDR alone lets nothing through | the demo's policy; a chart that includes the templates puts `axlr-bots-node.inject.egress` in its own |
 | `nodeSelector`, `tolerations`, `affinity` | none | where the demo pod and the chart test run |

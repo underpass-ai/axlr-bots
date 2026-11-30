@@ -21,7 +21,7 @@ const (
 // names them for the node's capabilities: `openrouter` when the host has
 // OpenRouter's key, `codex` when it has the Codex proxy's key or the proxy
 // answers on its listen address, `jev` when the node has the jev runtime
-// (the same test that turned it on: Jev's key), and `local:<id>` for each
+// (the same test that turned it on: its Jev provider's key), and `local:<id>` for each
 // local_models entry of the AXLR settings the node's runs read. Only the
 // names leave the host: no key, no variable's name, no address.
 type providerProbe struct {

@@ -177,7 +177,7 @@ func fixture(t *testing.T, w *world, pick func([]string) string) (*Executor, app
 	config := filepath.Join(dir, "mcp.json")
 	_ = os.WriteFile(filepath.Join(dir, "queue.json"), []byte(`{"id": "queue", "url": "`+server.URL+`/mcp/worker-1"}`), 0o600)
 	_ = os.WriteFile(config, []byte(`{"version": 1, "plugins": [{"manifest": "queue.json", "name": "queue"}]}`), 0o600)
-	judge, err := NewClient(ClientConfig{APIKey: "test-key", Endpoint: typesafe.URL})
+	judge, err := NewClient(ClientConfig{Provider: ProviderTypeSafe, APIKey: "test-key", Endpoint: typesafe.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,9 +231,10 @@ func TestANoticeIsProcessedBatchByBatchAsJevChooses(t *testing.T) {
 	}
 	var receipt struct {
 		Schema    string           `json:"schema"`
+		Model     string           `json:"model"`
 		Decisions []map[string]any `json:"decisions"`
 	}
-	if err := json.Unmarshal(report.Receipt, &receipt); err != nil || receipt.Schema != ReceiptSchema || len(receipt.Decisions) != 3 || receipt.Decisions[0]["acted"] != true {
+	if err := json.Unmarshal(report.Receipt, &receipt); err != nil || receipt.Schema != ReceiptSchema || receipt.Model != TypeSafeDefaultModel || len(receipt.Decisions) != 3 || receipt.Decisions[0]["acted"] != true {
 		t.Errorf("receipt = %s %v", report.Receipt, err)
 	}
 	if report.Policy == nil || !report.Policy.Enforced || report.Correlation == nil || report.Correlation.TraceID != "trace-1" {
@@ -412,7 +413,7 @@ func TestARunNeedsJevAndTheServer(t *testing.T) {
 	w := &world{left: 1}
 	executor, request := fixture(t, w, first)
 	executor.Judge = nil
-	if _, err := executor.Execute(context.Background(), request); err == nil || !strings.Contains(err.Error(), "TYPESAFE_API_KEY") {
+	if _, err := executor.Execute(context.Background(), request); err == nil || !strings.Contains(err.Error(), "no key for its Jev provider") {
 		t.Errorf("without a judge: %v", err)
 	}
 	executor, request = fixture(t, w, first)
@@ -433,7 +434,7 @@ func TestJevNotAnsweringEndsTheRunAfterThreeTimes(t *testing.T) {
 	executor, request := fixture(t, w, first)
 	down := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { rw.WriteHeader(http.StatusBadGateway) }))
 	defer down.Close()
-	executor.Judge, _ = NewClient(ClientConfig{APIKey: "test-key", Endpoint: down.URL})
+	executor.Judge, _ = NewClient(ClientConfig{Provider: ProviderTypeSafe, APIKey: "test-key", Endpoint: down.URL})
 	report, err := executor.Execute(context.Background(), request)
 	if err != nil || report.Outcome != domain.ExecutionFailed || !strings.Contains(report.FailureReason, "Jev did not answer 3 times") {
 		t.Fatalf("report = %+v %v", report, err)
@@ -477,4 +478,73 @@ func TestAProgramPassesOnWhatTheNodeReadAsEarlier(t *testing.T) {
 	if len(earlier) != 1 || earlier[0].(map[string]any)["key"] != "ws:s1" {
 		t.Errorf("acts = %v", w.acts)
 	}
+}
+
+// A program that names its model is asked with it, as written; one that
+// names none is asked with the node's. The receipt names the model asked.
+func TestAProgramIsAskedWithTheModelItNames(t *testing.T) {
+	for _, model := range []string{"", "jev-1.13.2"} {
+		w := &world{left: 1}
+		executor, request := fixture(t, w, first)
+		var mu sync.Mutex
+		var asked []string
+		recording := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			var body struct {
+				Model     string `json:"model"`
+				Questions map[string]struct {
+					Criteria map[string]any `json:"criteria"`
+				} `json:"questions"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			mu.Lock()
+			asked = append(asked, body.Model)
+			mu.Unlock()
+			probabilities := map[string]float64{}
+			var options []string
+			for option := range body.Questions["q"].Criteria {
+				options = append(options, option)
+				probabilities[option] = 0.5
+			}
+			_ = json.NewEncoder(rw).Encode(map[string]any{"model": body.Model, "usage": map[string]any{"input_tokens": 1},
+				"answers": map[string]any{"q": map[string]any{"type": "choice", "choice": first(options), "probabilities": probabilities, "confidence": 0.8}}})
+		}))
+		executor.Judge, _ = NewClient(ClientConfig{Provider: ProviderTypeSafe, APIKey: "test-key", Endpoint: recording.URL})
+		runtime, err := domain.NewRuntime(&domain.RuntimeSnapshot{Kind: "jev", Jev: &domain.JevProgramSnapshot{
+			Server: "queue", Start: "batches", Wait: "listen", Act: domain.JevActSnapshot{Tool: "process", Choice: "batch"}, Model: model,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Runtime = runtime
+		report, err := executor.Execute(context.Background(), request)
+		recording.Close()
+		want := model
+		if want == "" {
+			want = TypeSafeDefaultModel
+		}
+		var receipt struct {
+			Model string `json:"model"`
+		}
+		_ = json.Unmarshal(report.Receipt, &receipt)
+		mu.Lock()
+		if err != nil || report.Outcome != domain.ExecutionCompleted || len(asked) != 1 || asked[0] != want || receipt.Model != want {
+			t.Errorf("model %q: asked %v, receipt %q, report %+v %v", model, asked, receipt.Model, report, err)
+		}
+		mu.Unlock()
+	}
+	// A bot's model that is not pinned is refused before anything runs.
+	executor, request := fixture(t, &world{left: 1}, first)
+	executor.Judge = stubPinnable{}
+	if _, err := executor.Execute(context.Background(), request); err == nil || !strings.Contains(err.Error(), "pinned") {
+		t.Errorf("a refused model: %v", err)
+	}
+}
+
+// stubPinnable refuses every model a program names.
+type stubPinnable struct{}
+
+func (stubPinnable) Choose(context.Context, Question) (Verdict, error) { return Verdict{}, nil }
+
+func (stubPinnable) WithModel(string) (Judge, error) {
+	return nil, errors.New("the Jev model must be a pinned version")
 }

@@ -29,7 +29,10 @@ enrollment:
   existingSecret: ""
 
 model:
-  # false for a node that runs only Jev bots: no language model, no key.
+  # OpenRouter's key also turns on the jev runtime, since OpenRouter is the
+  # node's default Jev provider. false mounts no key: for a node that runs
+  # only Jev bots through TypeSafe (AXLR_NODE_JEV_PROVIDER=typesafe and
+  # TYPESAFE_API_KEY in sidecar.env).
   enabled: true
   apiKey:
     # A Secret holding the model provider's key; the sidecar alone reads it.
@@ -92,8 +95,9 @@ sidecar:
   workspacesSize: 1Gi
   # AXLR's own state (diagnostics, sessions) lives on a tmpfs.
   tmpSize: 64Mi
-  # More environment for the node, as container env entries: Jev's key
-  # for Jev bots, say ({name: TYPESAFE_API_KEY, valueFrom: {secretKeyRef: …}}).
+  # More environment for the node, as container env entries: Jev through
+  # TypeSafe, say ({name: AXLR_NODE_JEV_PROVIDER, value: typesafe} and
+  # {name: TYPESAFE_API_KEY, valueFrom: {secretKeyRef: …}}).
   env: []
   # The mcp.json a Jev bot's program finds its MCP server in: one key of a
   # ConfigMap in the release's namespace, mounted read-only at

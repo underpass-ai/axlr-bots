@@ -81,7 +81,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	axlrMCPConfig := flags.String("axlr-mcp-config", envOr("AXLR_NODE_AXLR_MCP_CONFIG", ""), "the mcp.json every AXLR execution loads instead of the operator's ~/.config/axlr/mcp.json, so a server the operator added does not join the bots' runs (also AXLR_NODE_AXLR_MCP_CONFIG; an absolute path that exists)")
 	memoryTeams := flags.String("memory-teams", envOr("AXLR_NODE_MEMORY_TEAMS", ""), "the teams whose bots share one KMP store on this node, a,b, or * for every team; a bot of any other team keeps a store of its own (also AXLR_NODE_MEMORY_TEAMS; default: none)")
 	mcpConfig := flags.String("mcp-config", envOr("AXLR_NODE_MCP_CONFIG", ""), "the mcp.json a Jev bot's program finds its MCP server in (also AXLR_NODE_MCP_CONFIG; default: ~/.config/axlr/mcp.json, the node's AXLR's)")
-	jevModel := flags.String("jev-model", envOr("AXLR_NODE_JEV_MODEL", jev.DefaultModel), "the pinned Jev version the jev runtime asks (also AXLR_NODE_JEV_MODEL)")
+	jevProvider := flags.String("jev-provider", envOr("AXLR_NODE_JEV_PROVIDER", string(jev.DefaultProvider)), "how the jev runtime reaches Jev: openrouter (key OPENROUTER_API_KEY) or typesafe (key TYPESAFE_API_KEY); the runtime is on when that key is set (also AXLR_NODE_JEV_PROVIDER)")
+	jevModel := flags.String("jev-model", envOr("AXLR_NODE_JEV_MODEL", ""), "the pinned Jev version the jev runtime asks for a bot that names none, in the provider's ids (also AXLR_NODE_JEV_MODEL; default "+jev.OpenRouterDefaultModel+" through openrouter, "+jev.TypeSafeDefaultModel+" through typesafe)")
 	bus := flags.String("bus", envOr("AXLR_NODE_BUS", "direct"), "how the control plane's pushes reach this node: direct (a stream over the node's own connection) or nats (also AXLR_NODE_BUS)")
 	natsURL := flags.String("nats-url", envOr("AXLR_NODE_NATS_URL", ""), "with --bus nats, the broker, nats://host:4222 (also AXLR_NODE_NATS_URL)")
 	natsCreds := flags.String("nats-creds", envOr("AXLR_NODE_NATS_CREDS", ""), "with --bus nats, a NATS credentials file (also AXLR_NODE_NATS_CREDS)")
@@ -111,6 +112,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	sharedMemory, err := parseMemoryTeams(*memoryTeams)
 	if err != nil {
 		fmt.Fprintln(stderr, "axlr-node:", err)
+		return exitUsage
+	}
+	provider, err := jev.ParseProvider(*jevProvider)
+	if err != nil {
+		fmt.Fprintln(stderr, "axlr-node: --jev-provider:", err)
 		return exitUsage
 	}
 	if *bus != "direct" && *bus != "nats" {
@@ -175,19 +181,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		logger.Printf("node: own path unknown (%v): no delegation tool", err)
 	}
 	runtimes := nodeagent.NewRuntimes(executor)
-	// The jev runtime is there when the host has Jev's key: a Jev bot is
-	// never assigned to a node that cannot ask Jev.
-	if key := os.Getenv("TYPESAFE_API_KEY"); key != "" {
-		judge, err := jev.NewClient(jev.ClientConfig{APIKey: key, Model: *jevModel})
-		if err != nil {
-			fmt.Fprintln(stderr, "axlr-node:", err)
-			return exitUsage
-		}
-		runtimes.Add(domain.RuntimeJev, jev.NewExecutor(judge, jev.MCPConfig{Path: *mcpConfig}, *stateDir))
-		logger.Printf("node: jev runtime on (%s)", *jevModel)
-	} else {
-		logger.Printf("node: TYPESAFE_API_KEY is not set: Jev bots are not run here")
+	// The jev runtime is there when the host has the key of its Jev
+	// provider: a Jev bot is never assigned to a node that cannot ask Jev.
+	judge, line, err := jevRuntime{Provider: provider, Model: *jevModel}.judge()
+	if err != nil {
+		fmt.Fprintln(stderr, "axlr-node:", err)
+		return exitUsage
 	}
+	if judge != nil {
+		runtimes.Add(domain.RuntimeJev, jev.NewExecutor(judge, jev.MCPConfig{Path: *mcpConfig}, *stateDir))
+	}
+	logger.Printf("%s", line)
 	// The providers the bots here can reach, by name, for the fleet to see.
 	providers := providerProbe{Runtimes: runtimes.Kinds(), Log: logger.Printf}.providers()
 	logger.Printf("node: providers %v", providers)

@@ -60,7 +60,7 @@ A bot whose definition names other bots in `delegation.to` may ask one of them t
 
 ## Runtimes and pushes
 
-- **Two runtimes, one contract.** A node runs a task on AXLR unless the bot's definition names `runtime.kind: jev`: then the node's Jev runtime runs a fixed program over one MCP server, each decision one question to Jev, with the same request and report ([runtime contract](runtime-contract.md#a-second-runtime-a-jev-program), [bot definition](../reference/bot-definition.md#runtime)). A node offers it only when `TYPESAFE_API_KEY` is in its environment, and the control plane assigns a Jev bot to no other node.
+- **Two runtimes, one contract.** A node runs a task on AXLR unless the bot's definition names `runtime.kind: jev`: then the node's Jev runtime runs a fixed program over one MCP server, each decision one question to Jev, with the same request and report ([runtime contract](runtime-contract.md#a-second-runtime-a-jev-program), [bot definition](../reference/bot-definition.md#runtime)). A node offers it only when the key of its Jev provider (`OPENROUTER_API_KEY` by default, `TYPESAFE_API_KEY` through TypeSafe) is in its environment, and the control plane assigns a Jev bot to no other node.
 - **Pushes are hints.** When one of a node's executions is cancelled, preempted, expired or given a message, the control plane tells that node at once: over the stream the node holds open, and with `--bus nats` through a broker too ([bus port](bus-port.md)). The node then renews the lease and reads from the control plane, which keeps the record; a lost push costs one lease renewal (10 s).
 
 ## The node as a sidecar

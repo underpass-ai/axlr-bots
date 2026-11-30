@@ -263,7 +263,7 @@ An example definition: [`cmd/axlr-bots/testdata/bot-skills.json`](../../cmd/axlr
 
 ## Runtime
 
-A bot's tasks run as an AXLR session unless its definition says otherwise: a model reads the mission and the objective and calls the tools. A **Jev bot** has no model. Its node runs a fixed program over one MCP server, and every decision in it is one question to [Jev](https://typesafe.ai), TypeSafe's judgement model, which answers a choice among options in about 0.2 s. The world being acted on (the MCP server) writes the questions; the program only carries them to Jev and carries the answer back. It is for a bot whose steps are known and whose only open point is a choice: a worker that takes the batch Jev picks from a queue, say.
+A bot's tasks run as an AXLR session unless its definition says otherwise: a model reads the mission and the objective and calls the tools. A **Jev bot** has no model. Its node runs a fixed program over one MCP server, and every decision in it is one question to [Jev](https://typesafe.ai), TypeSafe's judgement model, reached through OpenRouter or TypeSafe itself (the node's [Jev provider](#jev-provider)), which answers a choice among options in about 0.2 s. The world being acted on (the MCP server) writes the questions; the program only carries them to Jev and carries the answer back. It is for a bot whose steps are known and whose only open point is a choice: a worker that takes the batch Jev picks from a queue, say.
 
 ```json
 "runtime": {
@@ -274,8 +274,7 @@ A bot's tasks run as an AXLR session unless its definition says otherwise: a mod
     "act": {"tool": "process", "choice": "batch", "verdict": "judge", "pass": ["priority"]},
     "wait": "listen",
     "stop": "stop",
-    "tell": {"name": "info.worker.processed", "fields": ["batch", "probability"]},
-    "model": "jev-1.14.0"
+    "tell": {"name": "info.worker.processed", "fields": ["batch", "probability"]}
   }
 }
 ```
@@ -288,13 +287,22 @@ A bot's tasks run as an AXLR session unless its definition says otherwise: a mod
 | `wait` | the tool that waits for the next question |
 | `stop` | the tool a `stop.*` task calls once (optional) |
 | `tell` | what the bot tells its teams after each act (optional): the event's `name` (one the bot may emit) and the `fields` of the decision that ride as its data: `choice`, `probability`, `confidence`, the act's choice argument, a field passed on; all of them when none is named. The message is Jev's choice. Teammates hear it as any event ([subscriptions](#subscriptions)) |
-| `model` | the pinned Jev version; `jev-1.14.0` when absent, never a `-latest` alias |
+| `model` | the pinned Jev version, in the ids of the node's [Jev provider](#jev-provider) and sent as written: `jev-1.14` through OpenRouter, `jev-1.14.0` through TypeSafe; one is never translated into the other. Absent (the usual case, and the catalogue's), the node asks its own default, so the bot runs under either provider. Never a `-latest` alias |
 
 The program, for a task that an event made (a notice such as `info.notice.load`): `start`; then, while a result carries `ask: {state, question, options}`, put it to Jev, call `act` with Jev's choice, call `wait`, which answers with the next `ask`; a result with `done: true` ends the task. A result with neither (a paused world, or between questions) is waited on again, a little later each time (up to 5 s between waits): a pause never ends a task; the budgets and `taskTimeoutSeconds` end a task the world never ends. For a `stop.*` task: `stop` once. An event heard while the task runs (a notice in mode `message`) changes what the next `act` passes on. Jev not answering is retried on the next question, three in a row fail the task; the world refusing `act` three times in a row fails it too; the budgets bound Jev's calls (`maxModelCallsPerTask`) and the tools' (`maxToolCallsPerTask`) and end a task with `budget_exceeded`, as AXLR's do.
 
 The program's tools must be in `allowedTools`, and the level must be `act-within-policy`: the program calls its tools without asking a person. A definition or an update that narrows them past the program is refused. The execution's report carries the tool calls, the usage (Jev's calls and input tokens, the cost at TypeSafe's price) and a receipt, `axlr-bots.jev-receipt/v1`, with each decision: a hash of the question, the choice, its probability, Jev's confidence, the latency and whether the act was taken. The trace stays on the node, as AXLR's does.
 
-A node runs Jev bots only when it has `TYPESAFE_API_KEY` in its environment: it then registers the runtime `jev` in its capabilities, and the control plane assigns a Jev bot to no other node. `axlr-node --mcp-config` names another `mcp.json`; `--jev-model` another pinned version. Where the key goes: the env file on a host ([install](../runbooks/install.md#jev-bots-and-a-broker-on-a-host)), `sidecar.env` in a pod ([sidecar](../runbooks/sidecar.md#jev-bots-and-a-broker-in-a-pod)).
+### Jev provider
+
+A node reaches Jev through one provider, `axlr-node --jev-provider` (or `AXLR_NODE_JEV_PROVIDER`):
+
+| Provider | Key | Endpoint | Default model | The answer's model must be |
+|---|---|---|---|---|
+| `openrouter` (default) | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1/systemone` | `jev-1.14` | the model asked, `typesafe/` and the model asked, or that followed by `-` and an 8-digit snapshot date (`typesafe/jev-1.13-20260917` for `jev-1.13`) |
+| `typesafe` | `TYPESAFE_API_KEY` | `https://api.typesafe.ai/v1/systemone` | `jev-1.14.0` | the model asked |
+
+A node runs Jev bots only when it has its provider's key in its environment: it then registers the runtime `jev` in its capabilities, and the control plane assigns a Jev bot to no other node. The node's log says `node: jev runtime on (openrouter jev-1.14)`, or `node: OPENROUTER_API_KEY is not set: Jev bots are not run here (Jev provider openrouter)`. `axlr-node --mcp-config` names another `mcp.json`; `--jev-model` another pinned version for the bots that name none. A bot whose `model` is the other provider's id fails each question at its node (the provider does not know the id, or the answer names another model). Where the key goes: the env file on a host ([install](../runbooks/install.md#jev-bots-and-a-broker-on-a-host)), `sidecar.env` in a pod ([sidecar](../runbooks/sidecar.md#jev-bots-and-a-broker-in-a-pod)).
 
 ## Register, enable, update
 

@@ -25,7 +25,7 @@ Several bots in the cluster? Turn on metrics, JSON logs and traces: [`docs/runbo
 | `serverNames` | the addresses and DNS names nodes and operators dial; the certificate carries them and the Service's cluster names. Required with a `LoadBalancer` |
 | `apiURL` | `https://<address>:7879`, the base approval notifications link to |
 | `apiToken.existingSecret` | the operator token as a Secret (`token`), so the panel and the CLI outside the pod can be given it; without it the daemon writes `<state>/api.token`, which a distroless image gives no way to read |
-| `env.existingSecret` | every key as a variable: `OPENROUTER_API_KEY` and `TYPESAFE_API_KEY` for the model and Jev proxies |
+| `env.existingSecret` | every key as a variable: `OPENROUTER_API_KEY` and `TYPESAFE_API_KEY` for the model and Jev proxies (the Jev proxy asks TypeSafe directly, whatever the nodes' Jev provider) |
 | `bus.kind`, `bus.nats.*` | `direct`, or `nats` with `tls://` and a Secret holding `tls.crt`, `tls.key` (from `axlr-bots ca issue-client --name control-plane`) and `ca.crt` (the broker's CA) |
 | `topics` | `off`, or `nats`: a team's topics on the broker of `bus.nats.*` ([topics on NATS](../../docs/architecture/topics-on-nats.md)), whatever `bus.kind` is; sets `AXLR_BOTS_TOPICS` |
 | `ca.init` | true for the first start of an empty state only: an init container runs `ca init`, which fails when a CA is there |

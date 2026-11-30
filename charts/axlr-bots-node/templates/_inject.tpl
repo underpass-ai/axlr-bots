@@ -68,7 +68,7 @@ including chart's own policy, beside its service's rules.
     - name: OPENROUTER_API_KEY
       valueFrom:
         secretKeyRef:
-          name: {{ required "model.apiKey.existingSecret is required (or model.enabled false for a node of Jev bots only)" $v.model.apiKey.existingSecret }}
+          name: {{ required "model.apiKey.existingSecret is required (or model.enabled false for a node of Jev bots through TypeSafe only)" $v.model.apiKey.existingSecret }}
           key: {{ $v.model.apiKey.key }}
     {{- end }}
     {{- if eq (toString $v.bus.kind) "nats" }}
