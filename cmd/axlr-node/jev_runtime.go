@@ -15,7 +15,7 @@ import (
 type jevRuntime struct {
 	// Provider is the node's Jev provider.
 	Provider jev.Provider
-	// Model is the version asked for a bot that names none; empty is the
+	// Model is the version asked for every Jev bot; empty is the
 	// provider's default.
 	Model string
 	// Env reads a variable; nil is os.Getenv.

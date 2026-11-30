@@ -12,8 +12,8 @@ func jevSnapshot() *RuntimeSnapshot {
 	}}
 }
 
-// A model a program names is kept as written, whichever provider's id
-// it is: the domain never translates one into the other.
+// A model a program names is still accepted and kept as written, so a
+// stored bot loads; the node does not ask it.
 func TestAJevProgramKeepsTheModelItNames(t *testing.T) {
 	for _, model := range []string{"jev-1.14", "jev-1.14.0"} {
 		s := jevSnapshot()

@@ -480,10 +480,11 @@ func TestAProgramPassesOnWhatTheNodeReadAsEarlier(t *testing.T) {
 	}
 }
 
-// A program that names its model is asked with it, as written; one that
-// names none is asked with the node's. The receipt names the model asked.
-func TestAProgramIsAskedWithTheModelItNames(t *testing.T) {
-	for _, model := range []string{"", "jev-1.13.2"} {
+// The node's Jev version is the one asked, whatever model the program
+// names: a bot stored with TypeSafe's jev-1.13.0 runs on an openrouter
+// node with the node's jev-1.14. The receipt names the model asked.
+func TestTheNodesModelIsAskedWhateverTheProgramNames(t *testing.T) {
+	for _, model := range []string{"", "jev-1.13.0", "jev-1.14.0"} {
 		w := &world{left: 1}
 		executor, request := fixture(t, w, first)
 		var mu sync.Mutex
@@ -505,10 +506,10 @@ func TestAProgramIsAskedWithTheModelItNames(t *testing.T) {
 				options = append(options, option)
 				probabilities[option] = 0.5
 			}
-			_ = json.NewEncoder(rw).Encode(map[string]any{"model": body.Model, "usage": map[string]any{"input_tokens": 1},
+			_ = json.NewEncoder(rw).Encode(map[string]any{"model": "typesafe/" + body.Model + "-20261120", "usage": map[string]any{"input_tokens": 1},
 				"answers": map[string]any{"q": map[string]any{"type": "choice", "choice": first(options), "probabilities": probabilities, "confidence": 0.8}}})
 		}))
-		executor.Judge, _ = NewClient(ClientConfig{Provider: ProviderTypeSafe, APIKey: "test-key", Endpoint: recording.URL})
+		executor.Judge, _ = NewClient(ClientConfig{Provider: ProviderOpenRouter, APIKey: "test-key", Endpoint: recording.URL})
 		runtime, err := domain.NewRuntime(&domain.RuntimeSnapshot{Kind: "jev", Jev: &domain.JevProgramSnapshot{
 			Server: "queue", Start: "batches", Wait: "listen", Act: domain.JevActSnapshot{Tool: "process", Choice: "batch"}, Model: model,
 		}})
@@ -518,10 +519,7 @@ func TestAProgramIsAskedWithTheModelItNames(t *testing.T) {
 		request.Runtime = runtime
 		report, err := executor.Execute(context.Background(), request)
 		recording.Close()
-		want := model
-		if want == "" {
-			want = TypeSafeDefaultModel
-		}
+		want := OpenRouterDefaultModel
 		var receipt struct {
 			Model string `json:"model"`
 		}
@@ -532,19 +530,4 @@ func TestAProgramIsAskedWithTheModelItNames(t *testing.T) {
 		}
 		mu.Unlock()
 	}
-	// A bot's model that is not pinned is refused before anything runs.
-	executor, request := fixture(t, &world{left: 1}, first)
-	executor.Judge = stubPinnable{}
-	if _, err := executor.Execute(context.Background(), request); err == nil || !strings.Contains(err.Error(), "pinned") {
-		t.Errorf("a refused model: %v", err)
-	}
-}
-
-// stubPinnable refuses every model a program names.
-type stubPinnable struct{}
-
-func (stubPinnable) Choose(context.Context, Question) (Verdict, error) { return Verdict{}, nil }
-
-func (stubPinnable) WithModel(string) (Judge, error) {
-	return nil, errors.New("the Jev model must be a pinned version")
 }

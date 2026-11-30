@@ -166,21 +166,6 @@ func (c *Client) Model() string { return c.model }
 // Provider is the provider the client asks.
 func (c *Client) Provider() Provider { return c.provider }
 
-// WithModel is the same client asking another pinned version, sent as
-// written: a bot that names its model is asked with it. An empty model
-// keeps the client's.
-func (c *Client) WithModel(model string) (Judge, error) {
-	if model == "" || model == c.model {
-		return c, nil
-	}
-	if err := checkPinned(c.provider, model); err != nil {
-		return nil, err
-	}
-	pinned := *c
-	pinned.model = model
-	return &pinned, nil
-}
-
 // Choose asks Jev to choose one of the question's options.
 func (c *Client) Choose(ctx context.Context, question Question) (Verdict, error) {
 	if err := question.Validate(); err != nil {

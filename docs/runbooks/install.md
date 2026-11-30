@@ -70,7 +70,7 @@ Both units read the environment file (`EnvironmentFile=-~/.config/axlr-bots/env`
 
 | Line in the env file | Effect |
 |---|---|
-| `OPENROUTER_API_KEY=…` (the installer's line) | besides the bots' model, the node offers the `jev` runtime and is assigned Jev bots, through OpenRouter, the default [Jev provider](../reference/bot-definition.md#jev-provider); `AXLR_NODE_MCP_CONFIG=` names another `mcp.json` than `~/.config/axlr/mcp.json`, `AXLR_NODE_JEV_MODEL=` another pinned version than `jev-1.14` for the bots that name none |
+| `OPENROUTER_API_KEY=…` (the installer's line) | besides the bots' model, the node offers the `jev` runtime and is assigned Jev bots, through OpenRouter, the default [Jev provider](../reference/bot-definition.md#jev-provider); `AXLR_NODE_MCP_CONFIG=` names another `mcp.json` than `~/.config/axlr/mcp.json`, `AXLR_NODE_JEV_MODEL=` another pinned version than `jev-1.14`, asked for every Jev bot on the node |
 | `AXLR_NODE_JEV_PROVIDER=typesafe` and `TYPESAFE_API_KEY=…` | the node asks Jev at TypeSafe instead, with TypeSafe's key and ids (default `jev-1.14.0`); OpenRouter's key then no longer turns the `jev` runtime on |
 | `AXLR_BOTS_BUS=nats`, `AXLR_BOTS_NATS_URL=tls://…:4222`, `AXLR_BOTS_NATS_CERT=`, `AXLR_BOTS_NATS_KEY=`, `AXLR_BOTS_NATS_CA=` | the control plane also publishes its pushes to a broker ([deploy a broker](../architecture/bus-port.md#deploy-a-broker)) |
 | `AXLR_NODE_BUS=nats`, `AXLR_NODE_NATS_URL=tls://…:4222`, `AXLR_NODE_NATS_CA=` | the node reads its pushes from the broker; over `https://` it shows the broker its own certificate from enrollment |

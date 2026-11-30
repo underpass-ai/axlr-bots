@@ -94,10 +94,6 @@ func (e *Executor) Execute(ctx context.Context, request application.ExecutionReq
 	if e.Judge == nil {
 		return application.ExecutionReport{}, errors.New("jev: this node has no key for its Jev provider: it cannot run Jev bots")
 	}
-	judge, err := e.judgeFor(program)
-	if err != nil {
-		return application.ExecutionReport{}, fmt.Errorf("jev: %w", err)
-	}
 	client, err := e.client(program, request)
 	if err != nil {
 		return application.ExecutionReport{}, fmt.Errorf("jev: %w", err)
@@ -106,7 +102,7 @@ func (e *Executor) Execute(ctx context.Context, request application.ExecutionReq
 	if len(request.Input) > 0 {
 		_ = json.Unmarshal(request.Input, &input)
 	}
-	r := &run{executor: e, request: request, program: program, asker: judge, client: client, data: input.Data, event: input.Name}
+	r := &run{executor: e, request: request, program: program, client: client, data: input.Data, event: input.Name}
 	r.trace, err = e.openTrace(request.ExecutionID)
 	if err != nil {
 		return application.ExecutionReport{}, fmt.Errorf("jev: trace: %w", err)
@@ -194,26 +190,11 @@ func (e *Executor) now() time.Time {
 	return time.Now()
 }
 
-// pinnable is a judge that can ask another pinned Jev version.
-type pinnable interface {
-	WithModel(model string) (Judge, error)
-}
-
-// judgeFor is the judge a program's questions go to: the version the
-// program names, sent as written, or the node's own when it names none.
-func (e *Executor) judgeFor(program domain.JevProgram) (Judge, error) {
-	if judge, ok := e.Judge.(pinnable); ok {
-		return judge.WithModel(program.Model())
-	}
-	return e.Judge, nil
-}
-
 // run is one execution of the program.
 type run struct {
 	executor *Executor
 	request  application.ExecutionRequest
 	program  domain.JevProgram
-	asker    Judge
 	client   toolClient
 	trace    *os.File
 
@@ -294,8 +275,10 @@ func (r *run) perform(ctx context.Context) application.ExecutionReport {
 	}
 }
 
+// model is the Jev version the run asked: the node's, whatever model the
+// program names (a program's model is kept for compatibility only).
 func (r *run) model() string {
-	if client, ok := r.asker.(*Client); ok {
+	if client, ok := r.executor.Judge.(*Client); ok {
 		return client.Model()
 	}
 	return r.program.Model()
@@ -509,7 +492,7 @@ func askHash(ask Question) string {
 func (r *run) judge(ctx context.Context, ask Question) (Verdict, error) {
 	r.usage.Requests++
 	hash := askHash(ask)
-	verdict, err := r.asker.Choose(ctx, ask)
+	verdict, err := r.executor.Judge.Choose(ctx, ask)
 	entry := map[string]any{"askSha256": hash, "question": ask.Question, "options": ask.Options, "ms": verdict.Took.Milliseconds()}
 	if err != nil {
 		entry["error"] = err.Error()

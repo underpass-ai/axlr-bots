@@ -92,12 +92,13 @@ func NewJevProgram(s JevProgramSnapshot) (JevProgram, error) {
 			p.tellOf = append(p.tellOf, field)
 		}
 	}
-	// No model is the node's: its Jev provider names the version, as one
-	// provider's ids are not the other's (jev-1.14 at OpenRouter,
-	// jev-1.14.0 at TypeSafe). A model named is sent as written.
+	// The node asks its own Jev version, in its provider's ids (jev-1.14
+	// at OpenRouter, jev-1.14.0 at TypeSafe): a program's model is kept
+	// and checked for compatibility, never asked, and no default is
+	// written in when it names none.
 	p.model = s.Model
 	if p.model != "" && (!jevModel.MatchString(p.model) || len(p.model) > 7 && p.model[len(p.model)-7:] == "-latest") {
-		return JevProgram{}, invalid("jev model", "must be a pinned version of the node's Jev provider, such as jev-1.14 (OpenRouter) or jev-1.14.0 (TypeSafe), never a -latest alias; absent, the node's default")
+		return JevProgram{}, invalid("jev model", "must be a pinned version, never a -latest alias (kept for compatibility: the node asks its own Jev version)")
 	}
 	return p, nil
 }
@@ -133,8 +134,8 @@ func (p JevProgram) Tell() (EventName, []string, bool) {
 	return p.tell, append([]string(nil), p.tellOf...), p.tell != ""
 }
 
-// Model is the pinned Jev version the program asks, or "" when the
-// node's default is asked.
+// Model is the Jev version the definition names, or "": kept for
+// compatibility, it is not what the node asks.
 func (p JevProgram) Model() string { return p.model }
 
 // Tools are the tools the program calls.

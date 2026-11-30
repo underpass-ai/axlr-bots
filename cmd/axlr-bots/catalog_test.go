@@ -109,9 +109,8 @@ func TestCatalogDefinitionsRegister(t *testing.T) {
 				t.Errorf("%s: the registered bot carries no Jev program", name)
 			}
 			// A Jev model is one provider's id (jev-1.14 at OpenRouter,
-			// jev-1.14.0 at TypeSafe): a catalogue bot names none, so the
-			// node's provider asks its own default and the bot runs under
-			// either.
+			// jev-1.14.0 at TypeSafe) and the node asks its own: a
+			// catalogue bot names none, and none is written in for it.
 			if definition.Runtime.Jev == nil || definition.Runtime.Jev.Model != "" || program.Model() != "" {
 				t.Errorf("%s: a catalogue Jev bot leaves the model to its node: %+v", name, definition.Runtime.Jev)
 			}

@@ -76,23 +76,6 @@ func TestClientChecksTheProviderTheKeyAndTheModel(t *testing.T) {
 	}
 }
 
-// A bot's model is sent as written, never translated; a -latest alias
-// is refused and no model keeps the node's.
-func TestWithModelAsksTheBotsVersion(t *testing.T) {
-	client, _ := NewClient(ClientConfig{Provider: ProviderOpenRouter, APIKey: "k"})
-	same, err := client.WithModel("")
-	if err != nil || same != Judge(client) {
-		t.Fatalf("no model: %v %v", same, err)
-	}
-	pinned, err := client.WithModel("jev-1.13")
-	if err != nil || pinned.(*Client).Model() != "jev-1.13" || client.Model() != "jev-1.14" {
-		t.Fatalf("jev-1.13: %v %v", pinned, err)
-	}
-	if _, err := client.WithModel("jev-latest"); err == nil {
-		t.Error("jev-latest accepted")
-	}
-}
-
 func TestQuestionValidation(t *testing.T) {
 	good := Question{State: "s", Question: "q", Options: []string{"a", "b"}}
 	if err := good.Validate(); err != nil {
