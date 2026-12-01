@@ -71,9 +71,9 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # The same pin as node.Dockerfile: CI refuses the two drifting apart.
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS axlr
 ARG TARGETARCH
-ARG AXLR_VERSION=0.20.17
-ARG AXLR_SHA256_AMD64=887ab7ae66c8aee64e9dd510ccaefa8299b911ca367ae76e9f1cb55a78a44d77
-ARG AXLR_SHA256_ARM64=0c07b9c4f92ec908a5fc77e4c31b03dcfecff28dcbbefe3ff5281bc4f7fc2985
+ARG AXLR_VERSION=0.20.18
+ARG AXLR_SHA256_AMD64=74188870fb6f395bff2a8a1ab74e1906987a26b9daf5f80a87fc67e915cf0698
+ARG AXLR_SHA256_ARM64=245ffa99e7a8f4df8249b4e617361fe2bd6f72a3fae1d4c35ae883a962640f6c
 ADD https://github.com/underpass-ai/AXLR/releases/download/v${AXLR_VERSION}/axlr-v${AXLR_VERSION}-linux-${TARGETARCH}.tar.gz /tmp/axlr.tar.gz
 RUN set -eu; \
     case "$TARGETARCH" in \
