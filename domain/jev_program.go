@@ -6,7 +6,7 @@ import (
 )
 
 // DefaultJevModel is the Jev version a program that names none asks.
-const DefaultJevModel = "jev-1.13.0"
+const DefaultJevModel = "jev-1.14.0"
 
 // maxJevPass bounds the event fields a program passes on.
 const maxJevPass = 8
@@ -100,7 +100,7 @@ func NewJevProgram(s JevProgramSnapshot) (JevProgram, error) {
 		p.model = DefaultJevModel
 	}
 	if !jevModel.MatchString(p.model) || len(p.model) > 7 && p.model[len(p.model)-7:] == "-latest" {
-		return JevProgram{}, invalid("jev model", "must be a pinned version such as jev-1.13.0")
+		return JevProgram{}, invalid("jev model", "must be a pinned version such as jev-1.14.0")
 	}
 	return p, nil
 }

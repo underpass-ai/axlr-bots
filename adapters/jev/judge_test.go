@@ -55,19 +55,19 @@ func TestTheVerdictIsCheckedAgainstTheQuestion(t *testing.T) {
 	defer server.Close()
 	client, _ := NewClient(ClientConfig{APIKey: "k", Endpoint: server.URL, Timeout: time.Second})
 	question := Question{State: "s", Question: "q", Options: []string{"a", "b"}}
-	body = `{"model": "jev-1.13.0", "usage": {"input_tokens": 42}, "answers": {"q": {"type": "choice", "choice": "b", "probabilities": {"a": 0.3, "b": 0.7}, "confidence": 0.9}}}`
+	body = `{"model": "jev-1.14.0", "usage": {"input_tokens": 42}, "answers": {"q": {"type": "choice", "choice": "b", "probabilities": {"a": 0.3, "b": 0.7}, "confidence": 0.9}}}`
 	verdict, err := client.Choose(context.Background(), question)
 	if err != nil || verdict.Choice != "b" || verdict.Probability != 0.7 || verdict.Confidence != 0.9 || verdict.InputTokens != 42 || verdict.Model != DefaultModel {
 		t.Fatalf("verdict = %+v %v", verdict, err)
 	}
 	for name, bad := range map[string]string{
 		"another model":   `{"model": "jev-9", "answers": {"q": {"type": "choice", "choice": "b", "probabilities": {"a": 0.3, "b": 0.7}, "confidence": 0.9}}}`,
-		"not offered":     `{"model": "jev-1.13.0", "answers": {"q": {"type": "choice", "choice": "c", "probabilities": {"a": 0.3, "b": 0.7}, "confidence": 0.9}}}`,
-		"null prob":       `{"model": "jev-1.13.0", "answers": {"q": {"type": "choice", "choice": "b", "probabilities": {"a": null, "b": 0.7}, "confidence": 0.9}}}`,
-		"no confidence":   `{"model": "jev-1.13.0", "answers": {"q": {"type": "choice", "choice": "b", "probabilities": {"a": 0.3, "b": 0.7}}}}`,
-		"two answers":     `{"model": "jev-1.13.0", "answers": {"q": {"type": "choice", "choice": "b", "probabilities": {"a": 0.3, "b": 0.7}, "confidence": 0.9}, "r": {}}}`,
+		"not offered":     `{"model": "jev-1.14.0", "answers": {"q": {"type": "choice", "choice": "c", "probabilities": {"a": 0.3, "b": 0.7}, "confidence": 0.9}}}`,
+		"null prob":       `{"model": "jev-1.14.0", "answers": {"q": {"type": "choice", "choice": "b", "probabilities": {"a": null, "b": 0.7}, "confidence": 0.9}}}`,
+		"no confidence":   `{"model": "jev-1.14.0", "answers": {"q": {"type": "choice", "choice": "b", "probabilities": {"a": 0.3, "b": 0.7}}}}`,
+		"two answers":     `{"model": "jev-1.14.0", "answers": {"q": {"type": "choice", "choice": "b", "probabilities": {"a": 0.3, "b": 0.7}, "confidence": 0.9}, "r": {}}}`,
 		"not json":        `nope`,
-		"a yes/no answer": `{"model": "jev-1.13.0", "answers": {"q": {"type": "noul", "noul": 0.5}}}`,
+		"a yes/no answer": `{"model": "jev-1.14.0", "answers": {"q": {"type": "noul", "noul": 0.5}}}`,
 	} {
 		body = bad
 		if _, err := client.Choose(context.Background(), question); err == nil {
@@ -88,7 +88,7 @@ func TestTheClientRetriesOn429AndNamesOtherFailures(t *testing.T) {
 			rw.Header().Set("Retry-After", "0")
 			rw.WriteHeader(http.StatusTooManyRequests)
 		default:
-			_, _ = rw.Write([]byte(`{"model": "jev-1.13.0", "answers": {"q": {"type": "choice", "choice": "a", "probabilities": {"a": 0.6, "b": 0.4}, "confidence": 0.5}}}`))
+			_, _ = rw.Write([]byte(`{"model": "jev-1.14.0", "answers": {"q": {"type": "choice", "choice": "a", "probabilities": {"a": 0.6, "b": 0.4}, "confidence": 0.5}}}`))
 		}
 	}))
 	defer server.Close()

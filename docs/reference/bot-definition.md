@@ -275,7 +275,7 @@ A bot's tasks run as an AXLR session unless its definition says otherwise: a mod
     "wait": "listen",
     "stop": "stop",
     "tell": {"name": "info.worker.processed", "fields": ["batch", "probability"]},
-    "model": "jev-1.13.0"
+    "model": "jev-1.14.0"
   }
 }
 ```
@@ -288,7 +288,7 @@ A bot's tasks run as an AXLR session unless its definition says otherwise: a mod
 | `wait` | the tool that waits for the next question |
 | `stop` | the tool a `stop.*` task calls once (optional) |
 | `tell` | what the bot tells its teams after each act (optional): the event's `name` (one the bot may emit) and the `fields` of the decision that ride as its data: `choice`, `probability`, `confidence`, the act's choice argument, a field passed on; all of them when none is named. The message is Jev's choice. Teammates hear it as any event ([subscriptions](#subscriptions)) |
-| `model` | the pinned Jev version; `jev-1.13.0` when absent, never a `-latest` alias |
+| `model` | the pinned Jev version; `jev-1.14.0` when absent, never a `-latest` alias |
 
 The program, for a task that an event made (a notice such as `info.notice.load`): `start`; then, while a result carries `ask: {state, question, options}`, put it to Jev, call `act` with Jev's choice, call `wait`, which answers with the next `ask`; a result with `done: true` ends the task. A result with neither (a paused world, or between questions) is waited on again, a little later each time (up to 5 s between waits): a pause never ends a task; the budgets and `taskTimeoutSeconds` end a task the world never ends. For a `stop.*` task: `stop` once. An event heard while the task runs (a notice in mode `message`) changes what the next `act` passes on. Jev not answering is retried on the next question, three in a row fail the task; the world refusing `act` three times in a row fails it too; the budgets bound Jev's calls (`maxModelCallsPerTask`) and the tools' (`maxToolCallsPerTask`) and end a task with `budget_exceeded`, as AXLR's do.
 
