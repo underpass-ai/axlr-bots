@@ -22,8 +22,11 @@ func withModelProxy(app application.Dependencies, stderr io.Writer) application.
 			app.ModelGateway = client
 		}
 	}
-	if key := os.Getenv("TYPESAFE_API_KEY"); key != "" {
-		client, err := jev.NewClient(jev.ClientConfig{APIKey: key})
+	// The Jev proxy asks TypeSafe directly, at TypeSafe's default version:
+	// the control plane has no Jev provider setting of its own and does
+	// not guess one from the keys it holds.
+	if key := os.Getenv(jev.ProviderTypeSafe.KeyEnv()); key != "" {
+		client, err := jev.NewClient(jev.ClientConfig{Provider: jev.ProviderTypeSafe, APIKey: key})
 		if err != nil {
 			fmt.Fprintln(stderr, "axlr-bots: Jev proxy:", err)
 		} else {

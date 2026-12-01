@@ -12,8 +12,26 @@ func jevSnapshot() *RuntimeSnapshot {
 	}}
 }
 
+// A model a program names is still accepted and kept as written, so a
+// stored bot loads; the node does not ask it.
+func TestAJevProgramKeepsTheModelItNames(t *testing.T) {
+	for _, model := range []string{"jev-1.14", "jev-1.14.0"} {
+		s := jevSnapshot()
+		s.Jev.Model = model
+		runtime, err := NewRuntime(s)
+		if err != nil {
+			t.Fatalf("%s: %v", model, err)
+		}
+		program, _ := runtime.Jev()
+		if program.Model() != model || runtime.Snapshot().Jev.Model != model {
+			t.Errorf("%s read back as %q", model, program.Model())
+		}
+	}
+}
+
 // A runtime is AXLR unless it names a Jev program; the program is
-// validated and read back as it was written, with the model pinned.
+// validated and read back as it was written, with no model when it names
+// none.
 func TestRuntimeIsAXLRUnlessItNamesAJevProgram(t *testing.T) {
 	none, err := NewRuntime(nil)
 	if err != nil || none.Kind() != RuntimeAXLR || none.Snapshot() != nil {
@@ -31,15 +49,16 @@ func TestRuntimeIsAXLRUnlessItNamesAJevProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	program, ok := jev.Jev()
-	if !ok || jev.Kind() != RuntimeJev || program.Server() != "queue" || program.Start() != "batches" || program.Act() != "process" || program.Wait() != "listen" || program.Stop() != "stop" || program.Choice() != "batch" || program.Verdict() != "judge" || program.Model() != DefaultJevModel {
+	if !ok || jev.Kind() != RuntimeJev || program.Server() != "queue" || program.Start() != "batches" || program.Act() != "process" || program.Wait() != "listen" || program.Stop() != "stop" || program.Choice() != "batch" || program.Verdict() != "judge" || program.Model() != "" {
 		t.Errorf("program = %+v", program)
 	}
 	if tools := program.Tools(); len(tools) != 4 || tools[3] != "stop" {
 		t.Errorf("tools = %v", tools)
 	}
+	// No model is the node's default: the snapshot keeps none, since
+	// which version is asked depends on the node's Jev provider.
 	back := jev.Snapshot()
 	want := jevSnapshot()
-	want.Jev.Model = DefaultJevModel
 	if back.Kind != "jev" || back.Jev.Server != want.Jev.Server || back.Jev.Start != want.Jev.Start || back.Jev.Wait != want.Jev.Wait || back.Jev.Stop != want.Jev.Stop || back.Jev.Model != want.Jev.Model || back.Jev.Act.Tool != want.Jev.Act.Tool || back.Jev.Act.Choice != want.Jev.Act.Choice || back.Jev.Act.Verdict != want.Jev.Act.Verdict || len(back.Jev.Act.Pass) != 1 || back.Jev.Act.Pass[0] != "priority" {
 		t.Errorf("snapshot = %+v", back)
 	}

@@ -21,7 +21,7 @@ Before you register, change what is yours:
 | `"groups"` | drop it, or rename the team | a team is just a name bots share; a bot alone in a team works as if it had none |
 | `"owner"` | who answers for the bot | shown in the panel and the events |
 
-A bot whose tools are not AXLR's own (`local_read`, `local_search`, `local_list`, `local_write`, `local_exec`) calls an **MCP server** the node loads: name the server and its `http(s)` URL in the node's `mcp.json` (`axlr-node --axlr-mcp-config` for an AXLR bot, `--mcp-config` for a Jev bot; [command reference](../docs/reference/cli.md)). The catalog fixes the tools' names and what they take; the server is yours, built as the [input adapters](../docs/architecture/input-adapters.md) ADR describes. Any server that speaks MCP over HTTP will do, whoever wrote it. A Jev bot also needs `TYPESAFE_API_KEY` in its node's environment ([install](../docs/runbooks/install.md)).
+A bot whose tools are not AXLR's own (`local_read`, `local_search`, `local_list`, `local_write`, `local_exec`) calls an **MCP server** the node loads: name the server and its `http(s)` URL in the node's `mcp.json` (`axlr-node --axlr-mcp-config` for an AXLR bot, `--mcp-config` for a Jev bot; [command reference](../docs/reference/cli.md)). The catalog fixes the tools' names and what they take; the server is yours, built as the [input adapters](../docs/architecture/input-adapters.md) ADR describes. Any server that speaks MCP over HTTP will do, whoever wrote it. A Jev bot also needs the key of its node's Jev provider in the node's environment, `OPENROUTER_API_KEY` by default ([install](../docs/runbooks/install.md)).
 
 A bot at `act-with-approval` waits for a person before every write or command its `autoApprove` does not name; the [approvals runbook](../docs/runbooks/approvals.md) is the procedure. Once a bot has earned it, a patch raises its level: `axlr-bots bot update <bot> --file patch.json` with `{"level": "act-within-policy"}`; the tool rules still bound it.
 
@@ -91,7 +91,7 @@ The three share team `crew`, so each knows the others and may ask them without n
 
 The three share team `senses`. **speech-bridge** calls a speech MCP server (`speech.listen`, `speech.transcribe`, `speech.say`, `speech.stream`, `speech.stop`): a "listen" task transcribes utterance after utterance and tells the team `info.speech.heard`; a teammate's or the operator's `info.say.*` makes it speak. It acts within the policy because a spoken word is not a write; its budget (200 tool calls, 30 minutes) is what ends a listening task. It adapts its tone to what emotion-reader tells it.
 
-**image-cataloguer** and **emotion-reader** are Jev bots ([runtime](../docs/reference/bot-definition.md#runtime)): no language model, a fixed program over one MCP server (`images`, `emotion`), and every choice one question to Jev, answered in about 0.2 s. The server writes the questions (which category, which emotion); the bot carries them. After each decision the bot tells its team (`info.images.labelled`, `info.emotion.read`) with the choice and Jev's probability, so speech-bridge, a display or your own bot acts on it. Their node needs `TYPESAFE_API_KEY` and the server in its `mcp.json`. The samples never leave the node; the word does.
+**image-cataloguer** and **emotion-reader** are Jev bots ([runtime](../docs/reference/bot-definition.md#runtime)): no language model, a fixed program over one MCP server (`images`, `emotion`), and every choice one question to Jev, answered in about 0.2 s. The server writes the questions (which category, which emotion); the bot carries them. After each decision the bot tells its team (`info.images.labelled`, `info.emotion.read`) with the choice and Jev's probability, so speech-bridge, a display or your own bot acts on it. Their node needs the key of its [Jev provider](../docs/reference/bot-definition.md#jev-provider) (`OPENROUTER_API_KEY` by default, `TYPESAFE_API_KEY` through TypeSafe) and the server in its `mcp.json`; they name no Jev model (the node asks its own version). The samples never leave the node; the word does.
 
 ### Edge and robotics
 
@@ -147,7 +147,7 @@ The four share team `data`. Each reads freely, approved by policy, and changes o
 | log-watcher | AXLR's own tools; `*.log` files in the workspace | any node |
 | service-restarter, disk-cleaner | `journalctl`, `systemctl`, `df`, `du`, `find`, `rm`, `uptime` | any node |
 | speech-bridge | MCP server `speech` | `role=media` |
-| image-cataloguer, emotion-reader | MCP servers `images`, `emotion`; `TYPESAFE_API_KEY` | `role=media` |
+| image-cataloguer, emotion-reader | MCP servers `images`, `emotion`; the Jev provider's key (`OPENROUTER_API_KEY`, or `TYPESAFE_API_KEY`) | `role=media` |
 | motor-controller, gimbal-controller, led-matrix-controller, imu-gps-navigator, ros2-coordinator | MCP servers `motor`, `gimbal`, `led`, `nav`, `ros2` | `hardware=motor`, `gimbal`, `led`, `nav`, `ros2` |
 | network-architect | `ip`, `ss`, `resolvectl`, `dig`, `nft`, `traceroute`, `ping` | any node |
 | nats-operator | `nats` with its context | `role=messaging` |

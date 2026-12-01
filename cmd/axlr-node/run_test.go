@@ -33,10 +33,14 @@ func TestNodeRegistersRunsAndStops(t *testing.T) {
 	bin, _, _ := fakeaxlr.Write(dir, fakeaxlr.Options{Scenario: "completed"})
 	// The host has OpenRouter's key, a Codex proxy listening and two local
 	// models in its AXLR settings: the node names them, and only them.
+	// OpenRouter's key also turns on the jev runtime, through the default
+	// Jev provider.
 	t.Setenv("HOME", dir)
 	t.Setenv(openRouterKeyEnv, "sk-or-test")
 	t.Setenv(codexProxyKeyEnv, "")
 	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("AXLR_NODE_JEV_PROVIDER", "")
+	t.Setenv("AXLR_NODE_JEV_MODEL", "")
 	proxy := listenLoopback(t)
 	t.Setenv(codexProxyListenEnv, proxy.Addr().String())
 	_ = os.MkdirAll(filepath.Join(dir, ".config", "axlr"), 0o755)
@@ -50,7 +54,7 @@ func TestNodeRegistersRunsAndStops(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if node, err := client.GetNode(context.Background(), "test-node"); err == nil && node.Status == "Online" && node.Labels["zone"] == "eu" {
-			if want := []string{"openrouter", "codex", "local:codex/gpt-6.1-sol", "local:codex/gpt-6-luna"}; !slices.Equal(node.Capabilities.Providers, want) {
+			if want := []string{"openrouter", "codex", "jev", "local:codex/gpt-6.1-sol", "local:codex/gpt-6-luna"}; !slices.Equal(node.Capabilities.Providers, want) {
 				t.Fatalf("providers = %v, want %v", node.Capabilities.Providers, want)
 			}
 			// The node reports the build it runs (this test binary's).
@@ -94,8 +98,8 @@ func TestNodeRegistersRunsAndStops(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("node did not stop")
 	}
-	if !strings.Contains(stderr.String(), "registered as test-node") {
-		t.Errorf("log = %s", stderr.String())
+	if log := stderr.String(); !strings.Contains(log, "registered as test-node") || !strings.Contains(log, "node: jev runtime on (openrouter jev-1.14)") || strings.Contains(log, "sk-or-test") {
+		t.Errorf("log = %s", log)
 	}
 }
 

@@ -31,7 +31,8 @@ minAXLRVersion: ""
 
 # Environment from a Secret you create, every key as a variable: the
 # model provider's key the control plane's model proxy uses
-# (OPENROUTER_API_KEY) and Jev's (TYPESAFE_API_KEY). Never put keys in
+# (OPENROUTER_API_KEY) and the Jev proxy's (TYPESAFE_API_KEY: the proxy
+# asks TypeSafe directly, whatever the nodes' Jev provider). Never put keys in
 # values.
 env:
   existingSecret: ""

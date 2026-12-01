@@ -92,7 +92,7 @@ func (e *Executor) Execute(ctx context.Context, request application.ExecutionReq
 		return application.ExecutionReport{}, errors.New("jev: the request's runtime is not a jev program")
 	}
 	if e.Judge == nil {
-		return application.ExecutionReport{}, errors.New("jev: this node has no TYPESAFE_API_KEY: it cannot run Jev bots")
+		return application.ExecutionReport{}, errors.New("jev: this node has no key for its Jev provider: it cannot run Jev bots")
 	}
 	client, err := e.client(program, request)
 	if err != nil {
@@ -275,6 +275,8 @@ func (r *run) perform(ctx context.Context) application.ExecutionReport {
 	}
 }
 
+// model is the Jev version the run asked: the node's, whatever model the
+// program names (a program's model is kept for compatibility only).
 func (r *run) model() string {
 	if client, ok := r.executor.Judge.(*Client); ok {
 		return client.Model()

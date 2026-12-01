@@ -19,8 +19,7 @@
       "act": {"tool": "label", "choice": "category", "verdict": "judge", "pass": ["source"]},
       "wait": "wait_image",
       "stop": "stop",
-      "tell": {"name": "info.images.labelled", "fields": ["category", "probability"]},
-      "model": "jev-1.14.0"
+      "tell": {"name": "info.images.labelled", "fields": ["category", "probability"]}
     }
   },
   "model": {"model": "", "routingPolicy": "cost-optimized", "allowRemoteProviders": false},

@@ -104,8 +104,15 @@ func TestCatalogDefinitionsRegister(t *testing.T) {
 			if definition.Runtime.Kind != "jev" || definition.Level != "act-within-policy" || definition.Model.Model != "" || definition.Model.AllowRemoteProviders {
 				t.Errorf("%s: a Jev bot runs its program within the policy and asks no language model: %+v %q %+v", name, definition.Runtime, definition.Level, definition.Model)
 			}
-			if _, ok := bot.Runtime().Jev(); !ok {
+			program, ok := bot.Runtime().Jev()
+			if !ok {
 				t.Errorf("%s: the registered bot carries no Jev program", name)
+			}
+			// A Jev model is one provider's id (jev-1.14 at OpenRouter,
+			// jev-1.14.0 at TypeSafe) and the node asks its own: a
+			// catalogue bot names none, and none is written in for it.
+			if definition.Runtime.Jev == nil || definition.Runtime.Jev.Model != "" || program.Model() != "" {
+				t.Errorf("%s: a catalogue Jev bot leaves the model to its node: %+v", name, definition.Runtime.Jev)
 			}
 		}
 		if definition.Budgets.TaskTimeoutSeconds == 0 || definition.Budgets.MaxToolCallsPerTask == 0 || definition.Budgets.MaxModelCallsPerTask == 0 {

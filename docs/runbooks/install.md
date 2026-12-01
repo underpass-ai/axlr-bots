@@ -70,11 +70,12 @@ Both units read the environment file (`EnvironmentFile=-~/.config/axlr-bots/env`
 
 | Line in the env file | Effect |
 |---|---|
-| `TYPESAFE_API_KEY=…` | the node offers the `jev` runtime and is assigned Jev bots ([bot definition](../reference/bot-definition.md#runtime)); `AXLR_NODE_MCP_CONFIG=` names another `mcp.json` than `~/.config/axlr/mcp.json`, `AXLR_NODE_JEV_MODEL=` another pinned version than `jev-1.14.0` |
+| `OPENROUTER_API_KEY=…` (the installer's line) | besides the bots' model, the node offers the `jev` runtime and is assigned Jev bots, through OpenRouter, the default [Jev provider](../reference/bot-definition.md#jev-provider); `AXLR_NODE_MCP_CONFIG=` names another `mcp.json` than `~/.config/axlr/mcp.json`, `AXLR_NODE_JEV_MODEL=` another pinned version than `jev-1.14`, asked for every Jev bot on the node |
+| `AXLR_NODE_JEV_PROVIDER=typesafe` and `TYPESAFE_API_KEY=…` | the node asks Jev at TypeSafe instead, with TypeSafe's key and ids (default `jev-1.14.0`); OpenRouter's key then no longer turns the `jev` runtime on |
 | `AXLR_BOTS_BUS=nats`, `AXLR_BOTS_NATS_URL=tls://…:4222`, `AXLR_BOTS_NATS_CERT=`, `AXLR_BOTS_NATS_KEY=`, `AXLR_BOTS_NATS_CA=` | the control plane also publishes its pushes to a broker ([deploy a broker](../architecture/bus-port.md#deploy-a-broker)) |
 | `AXLR_NODE_BUS=nats`, `AXLR_NODE_NATS_URL=tls://…:4222`, `AXLR_NODE_NATS_CA=` | the node reads its pushes from the broker; over `https://` it shows the broker its own certificate from enrollment |
 
-Check: the node's journal says `node: jev runtime on (jev-1.14.0)`, or `node: TYPESAFE_API_KEY is not set: Jev bots are not run here`; `axlr-bots node get <id>` lists `jev` under the capabilities' `runtimes`, and the model providers the host has under `providers` (`openrouter`, `codex`, `jev`, `local:<id>`; [node protocol](../reference/node-protocol.md#the-agents-loop)): a key the node could not see at its start is a provider it does not name, so restart `axlr-node` after editing the env file.
+Check: the node's journal says `node: jev runtime on (openrouter jev-1.14)` (or `typesafe jev-1.14.0`), or names the key that is missing: `node: OPENROUTER_API_KEY is not set: Jev bots are not run here (Jev provider openrouter)`; `axlr-bots node get <id>` lists `jev` under the capabilities' `runtimes`, and the model providers the host has under `providers` (`openrouter`, `codex`, `jev`, `local:<id>`; [node protocol](../reference/node-protocol.md#the-agents-loop)): a key the node could not see at its start is a provider it does not name, so restart `axlr-node` after editing the env file.
 
 ## Keep it running after logout
 
