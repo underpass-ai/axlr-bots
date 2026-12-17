@@ -41,9 +41,9 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # release publishes beside it (axlr-v<version>-linux-<arch>.tar.gz.sha256).
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS axlr
 ARG TARGETARCH
-ARG AXLR_VERSION=0.20.19
-ARG AXLR_SHA256_AMD64=a7fe3798d732004309dae5ab692b438b396c72729e8bebc5bbdc7e5d461d0ea6
-ARG AXLR_SHA256_ARM64=fb5087f33274abc3670550fc4f25259691f5ff8217896f48403cc4512a1eb7e6
+ARG AXLR_VERSION=0.20.20
+ARG AXLR_SHA256_AMD64=e09249d9770eee4a50afc2e221eb112cbea585d1e93b532c243e2ef3816b4d7a
+ARG AXLR_SHA256_ARM64=7c8e3e67049877fbddd476d0e5e4fda04f46f04adbae6612facaac4916d5f2fc
 ADD https://github.com/underpass-ai/AXLR/releases/download/v${AXLR_VERSION}/axlr-v${AXLR_VERSION}-linux-${TARGETARCH}.tar.gz /tmp/axlr.tar.gz
 RUN set -eu; \
     case "$TARGETARCH" in \
