@@ -76,6 +76,11 @@ type Executor struct {
 	// does every bot when the list is empty: a team's memory is turned
 	// on team by team, once its playbooks name the team's about.
 	MemoryTeams []string
+	// ProfilesDir is where AXLR keeps its configuration profiles, one
+	// directory per team plus "bots" for the rest (config_profile.go).
+	// Empty is AXLR's own, $XDG_CONFIG_HOME/axlr/profiles, the only place
+	// AXLR looks: set it only in tests.
+	ProfilesDir string
 
 	detect   sync.Once
 	features features
@@ -124,6 +129,7 @@ func (e *Executor) Execute(ctx context.Context, request application.ExecutionReq
 		args = append(args, "--mode", e.Mode)
 	}
 	args = append(args, e.mcpConfigArgs()...)
+	args = append(args, e.profileArgs(ctx, request.MemoryTeam)...)
 	args = append(args, skills...)
 	// The correlation ids and the budget go with the run when the binary
 	// takes them (docs/runtime-contract.md, the reserved fields); the
@@ -173,6 +179,7 @@ func (e *Executor) Decide(ctx context.Context, request application.DecisionReque
 		args = append(args, "--call", request.CallID)
 	}
 	args = append(args, e.mcpConfigArgs()...)
+	args = append(args, e.profileArgs(ctx, request.MemoryTeam)...)
 	correlation, err := e.prepareCorrelation(ctx, request.ExecutionID, request.TaskID, request.BotID, request.CorrelationID, domain.Budgets{}, e.timeout(request.Timeout), &policy)
 	if err != nil {
 		return application.ExecutionReport{}, err
