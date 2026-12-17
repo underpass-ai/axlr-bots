@@ -55,6 +55,9 @@ func TestHelperProcess(t *testing.T) {
 			if os.Getenv("FAKE_AXLR_EXECUTION") != "" {
 				fmt.Fprintln(os.Stderr, "  -execution string\n    \ta JSON file with the execution's policy, budget and correlation")
 			}
+			if os.Getenv("FAKE_AXLR_PROFILE") != "" {
+				fmt.Fprintln(os.Stderr, "  -profile string\n    \tconfiguration profile")
+			}
 			if os.Getenv("FAKE_AXLR_KMP_STORE") != "" {
 				fmt.Fprintln(os.Stderr, "  -kmp-store string\n    \tabsolute directory of the KMP store this launch opens")
 			}

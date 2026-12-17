@@ -23,7 +23,7 @@ const helpTimeout = 15 * time.Second
 
 // features is what the binary's --help advertised.
 type features struct {
-	policy, correlation, budget, execution, steer, kmpStore, skills, memoryTeam bool
+	policy, correlation, budget, execution, steer, kmpStore, skills, memoryTeam, profile bool
 }
 
 // SupportsPolicy reports whether the binary takes --policy: what a node
@@ -82,6 +82,7 @@ func (e *Executor) detectFeatures(ctx context.Context) features {
 			kmpStore:    strings.Contains(help, kmpStoreFlag),
 			skills:      strings.Contains(help, skillsFlag),
 			memoryTeam:  strings.Contains(help, memoryTeamField),
+			profile:     strings.Contains(help, profileHelp),
 		}
 	})
 	return e.features
